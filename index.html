@@ -1,0 +1,1359 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>TRANSFORM — Habit Quitting Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400;1,600&family=Outfit:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" />
+
+<style>
+/* =============================================
+   DESIGN TOKENS & RESET
+============================================= */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg-void:      #080a0f;
+  --bg-deep:      #0b0d15;
+  --bg-card:      #0f1219;
+  --bg-raised:    #161924;
+  --bg-hover:     #1c2030;
+  --border:       rgba(255,255,255,0.06);
+  --border-mid:   rgba(255,255,255,0.10);
+  --border-glow:  rgba(212,175,100,0.30);
+
+  --gold:         #d4af64;
+  --gold-light:   #f0d48a;
+  --gold-pale:    #f8ecca;
+  --gold-dim:     rgba(212,175,100,0.12);
+  --gold-glow:    rgba(212,175,100,0.06);
+
+  --crimson:      #c0392b;
+  --crimson-soft: #e05545;
+  --crimson-dim:  rgba(192,57,43,0.13);
+
+  --sage:         #3db87a;
+  --sage-dim:     rgba(61,184,122,0.10);
+
+  --text-prime:   #ede7d9;
+  --text-sec:     #7d7870;
+  --text-muted:   #3e3c38;
+
+  --ff-serif: 'Cormorant Garamond', Georgia, serif;
+  --ff-sans:  'Outfit', system-ui, sans-serif;
+  --ff-mono:  'DM Mono', monospace;
+
+  --r-xs: 4px; --r-sm: 8px; --r-md: 14px; --r-lg: 20px; --r-xl: 28px;
+  --shadow-card: 0 2px 40px rgba(0,0,0,0.55), 0 1px 0 rgba(255,255,255,0.03) inset;
+  --shadow-gold: 0 0 60px rgba(212,175,100,0.10);
+  --transition: 0.28s cubic-bezier(0.4,0,0.2,1);
+}
+
+html { font-size: 16px; scroll-behavior: smooth; }
+
+body {
+  background: var(--bg-void);
+  color: var(--text-prime);
+  font-family: var(--ff-sans);
+  font-weight: 400;
+  line-height: 1.6;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+body::after {
+  content: '';
+  position: fixed;
+  top: -20%; left: 50%; transform: translateX(-50%);
+  width: 900px; height: 600px;
+  background: radial-gradient(ellipse at center, rgba(212,175,100,0.035) 0%, transparent 70%);
+  pointer-events: none; z-index: 0;
+}
+
+body::before {
+  content: '';
+  position: fixed; inset: 0;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 512 512' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.035'/%3E%3C/svg%3E");
+  pointer-events: none; z-index: 9999; opacity: 1;
+}
+
+/* =============================================
+   LAYOUT
+============================================= */
+#app { display: none; position: relative; z-index: 1; }
+
+.app-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 18px 36px;
+  border-bottom: 1px solid var(--border);
+  background: rgba(11,13,21,0.88);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  position: sticky; top: 0; z-index: 100;
+}
+
+.logo {
+  font-family: var(--ff-serif);
+  font-size: 1.6rem; font-weight: 600;
+  letter-spacing: 0.22em; color: var(--gold);
+  text-transform: uppercase;
+  display: flex; align-items: center; gap: 10px;
+}
+.logo-dot { width: 6px; height: 6px; background: var(--gold); border-radius: 50%; opacity: 0.5; }
+.logo-sub {
+  font-family: var(--ff-sans); font-size: 0.62rem;
+  letter-spacing: 0.22em; text-transform: uppercase;
+  color: var(--text-muted); font-weight: 400; margin-top: 2px;
+}
+
+.header-right { display: flex; align-items: center; gap: 12px; }
+.header-date-pill {
+  background: var(--bg-raised); border: 1px solid var(--border);
+  border-radius: 100px; padding: 5px 14px;
+  font-size: 0.7rem; color: var(--text-sec); letter-spacing: 0.06em;
+}
+
+.main-grid {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  gap: 22px; padding: 26px 36px;
+  max-width: 1440px; margin: 0 auto;
+}
+.col-main { display: flex; flex-direction: column; gap: 20px; }
+.col-side  { display: flex; flex-direction: column; gap: 18px; }
+
+/* =============================================
+   CARD
+============================================= */
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: 26px 28px;
+  box-shadow: var(--shadow-card);
+  transition: border-color var(--transition);
+  position: relative; overflow: hidden;
+}
+.card::before {
+  content: '';
+  position: absolute; top: 0; left: 0; right: 0; height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255,255,255,0.06), transparent);
+}
+.card-label {
+  font-size: 0.64rem; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: 10px; font-weight: 600;
+  display: flex; align-items: center; gap: 8px;
+}
+.card-label::before { content: ''; width: 14px; height: 1px; background: var(--gold); opacity: 0.45; }
+
+/* =============================================
+   COUNTER
+============================================= */
+.counter-card {
+  background: linear-gradient(145deg, #0f1219, #131724);
+  border-color: var(--border-glow);
+  box-shadow: var(--shadow-card), var(--shadow-gold);
+}
+.counter-hero {
+  display: flex; align-items: stretch; justify-content: center;
+  padding: 16px 0 12px;
+}
+.counter-unit {
+  text-align: center; padding: 8px 22px;
+  border-right: 1px solid var(--border); flex: 1;
+}
+.counter-unit:last-child { border-right: none; }
+.counter-num {
+  font-family: var(--ff-serif);
+  font-size: 4rem; line-height: 1;
+  font-weight: 700; color: var(--gold-light);
+  letter-spacing: -0.03em; display: block;
+  text-shadow: 0 0 80px rgba(212,175,100,0.3), 0 2px 4px rgba(0,0,0,0.4);
+}
+.counter-lbl {
+  font-size: 0.6rem; letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--text-muted); margin-top: 8px; display: block; font-weight: 500;
+}
+
+/* =============================================
+   DAY STREAK TICKER
+============================================= */
+.streak-ticker-wrap {
+  margin-top: 22px;
+  border-top: 1px solid var(--border);
+  padding-top: 22px;
+}
+.streak-ticker-label {
+  font-size: 0.64rem; letter-spacing: 0.2em; text-transform: uppercase;
+  color: var(--text-muted); margin-bottom: 14px; font-weight: 600;
+  display: flex; align-items: center; gap: 8px;
+}
+.streak-ticker-label::before { content: ''; width: 14px; height: 1px; background: var(--gold); opacity: 0.45; }
+
+.day-ticker-row {
+  display: flex; flex-wrap: wrap; gap: 5px;
+}
+
+.day-pill {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  width: 40px; height: 50px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--border);
+  background: var(--bg-raised);
+  position: relative; cursor: default;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+.day-pill:hover { transform: translateY(-2px); }
+
+.day-pill.clean {
+  background: linear-gradient(145deg, rgba(61,184,122,0.18), rgba(61,184,122,0.07));
+  border-color: rgba(61,184,122,0.35);
+  box-shadow: 0 0 14px rgba(61,184,122,0.07);
+}
+.day-pill.relapse {
+  background: var(--crimson-dim);
+  border-color: rgba(192,57,43,0.3);
+}
+.day-pill.today-pill {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(212,175,100,0.15), 0 0 20px rgba(212,175,100,0.10);
+}
+.day-pill.no-data { opacity: 0.28; }
+
+.day-pill-num {
+  font-family: var(--ff-mono); font-size: 0.75rem; font-weight: 500; line-height: 1;
+  color: var(--text-sec);
+}
+.day-pill.clean   .day-pill-num { color: var(--sage); }
+.day-pill.relapse .day-pill-num { color: var(--crimson-soft); }
+.day-pill.today-pill .day-pill-num { color: var(--gold-light); }
+
+.day-pill-icon { font-size: 0.75rem; line-height: 1; margin-top: 4px; }
+
+.streak-badge-pill {
+  position: absolute; top: -7px; right: -5px;
+  background: linear-gradient(135deg, var(--gold), var(--gold-light));
+  color: #080a0f; font-size: 0.48rem; font-weight: 700;
+  padding: 2px 5px; border-radius: 100px; letter-spacing: 0.04em;
+  white-space: nowrap; pointer-events: none;
+}
+
+/* Streak stat row */
+.streak-stat-row {
+  display: flex; gap: 12px; margin-top: 18px;
+}
+.streak-stat {
+  flex: 1; background: var(--bg-raised); border-radius: var(--r-md);
+  padding: 14px 16px; text-align: center;
+  border: 1px solid var(--border);
+}
+.streak-stat:first-child { border-color: rgba(212,175,100,0.2); }
+.streak-stat-num {
+  font-family: var(--ff-serif); font-size: 2.4rem;
+  font-weight: 700; line-height: 1; display: block;
+}
+.streak-stat-num.s-current { color: var(--gold-light); }
+.streak-stat-num.s-best    { color: var(--text-sec); }
+.streak-stat-num.s-total   { color: var(--sage); }
+.streak-stat-lbl {
+  font-size: 0.63rem; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--text-muted); margin-top: 5px; display: block; font-weight: 500;
+}
+
+/* =============================================
+   HABIT PAIR
+============================================= */
+.habit-pair {
+  display: grid; grid-template-columns: 1fr auto 1fr;
+  border-radius: var(--r-md); overflow: hidden;
+  border: 1px solid var(--border);
+}
+.habit-half { padding: 18px 22px; }
+.habit-half.bad  { background: var(--crimson-dim); }
+.habit-half.good { background: var(--sage-dim); }
+.habit-type {
+  font-size: 0.6rem; letter-spacing: 0.14em; text-transform: uppercase;
+  margin-bottom: 5px; font-weight: 600;
+}
+.habit-half.bad  .habit-type { color: var(--crimson-soft); }
+.habit-half.good .habit-type { color: var(--sage); }
+.habit-name { font-family: var(--ff-serif); font-size: 1.15rem; font-weight: 600; }
+.arrow-mid {
+  display: flex; align-items: center; justify-content: center;
+  background: var(--bg-raised); padding: 0 14px;
+  color: var(--gold); font-size: 1rem;
+  border-left: 1px solid var(--border); border-right: 1px solid var(--border);
+}
+
+/* =============================================
+   RANK
+============================================= */
+.rank-badge {
+  display: inline-flex; align-items: center; gap: 10px;
+  background: var(--gold-dim); border: 1px solid var(--border-glow);
+  border-radius: 100px; padding: 9px 22px 9px 14px;
+  font-size: 0.84rem; font-weight: 500; color: var(--gold-light);
+}
+.rank-icon { font-size: 1.25rem; }
+.rank-bar-wrap { margin-top: 16px; }
+.rank-bar-meta {
+  display: flex; justify-content: space-between;
+  font-size: 0.68rem; color: var(--text-sec); margin-bottom: 7px;
+}
+.rank-bar-track { height: 3px; background: var(--bg-raised); border-radius: 100px; overflow: hidden; }
+.rank-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), var(--gold-light));
+  border-radius: 100px;
+  transition: width 1s cubic-bezier(0.4,0,0.2,1);
+  box-shadow: 0 0 10px rgba(212,175,100,0.4);
+}
+
+/* =============================================
+   QUOTE CARD
+============================================= */
+.quote-card {
+  background: linear-gradient(160deg, #0f1320 0%, #0d1018 60%, #0b0e14 100%);
+  border: 1px solid var(--border-glow);
+  border-radius: var(--r-lg);
+  padding: 30px 28px 24px;
+  position: relative; overflow: hidden;
+  box-shadow: var(--shadow-card), 0 0 80px rgba(212,175,100,0.04);
+}
+.quote-card::before {
+  content: '\201C';
+  font-family: var(--ff-serif); font-size: 130px; line-height: 0.65;
+  color: var(--gold); opacity: 0.07;
+  position: absolute; top: 12px; left: 14px;
+  pointer-events: none; user-select: none;
+}
+.quote-card::after {
+  content: '';
+  position: absolute; bottom: 0; right: 0;
+  width: 70px; height: 70px;
+  border-bottom: 1px solid rgba(212,175,100,0.2);
+  border-right: 1px solid rgba(212,175,100,0.2);
+  border-radius: 0 0 var(--r-lg) 0;
+  pointer-events: none;
+}
+
+.quote-category {
+  font-size: 0.6rem; letter-spacing: 0.24em; text-transform: uppercase;
+  color: var(--gold); font-weight: 600; margin-bottom: 16px;
+  display: flex; align-items: center; gap: 10px; position: relative; z-index: 1;
+}
+.quote-cat-line { flex: 1; height: 1px; background: linear-gradient(90deg, var(--border-glow), transparent); }
+
+.quote-text {
+  font-family: var(--ff-serif);
+  font-size: 1.15rem; line-height: 1.8;
+  font-style: italic; font-weight: 300;
+  color: var(--text-prime);
+  position: relative; z-index: 1;
+  opacity: 0; transform: translateY(10px);
+  transition: opacity 0.55s ease, transform 0.55s ease;
+  letter-spacing: 0.01em;
+}
+.quote-text.visible { opacity: 1; transform: translateY(0); }
+
+.quote-author {
+  margin-top: 20px; position: relative; z-index: 1;
+  display: flex; align-items: center; gap: 10px;
+  opacity: 0; transition: opacity 0.55s ease 0.25s;
+}
+.quote-author.visible { opacity: 1; }
+.quote-author-dash { width: 20px; height: 1px; background: var(--gold); flex-shrink: 0; }
+.quote-author-name { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--gold); font-weight: 600; }
+.quote-tag {
+  margin-left: auto; font-size: 0.58rem; letter-spacing: 0.1em; text-transform: uppercase;
+  color: var(--text-muted); background: var(--bg-raised);
+  border: 1px solid var(--border); border-radius: 100px; padding: 3px 9px;
+}
+
+.quote-footer {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 20px; position: relative; z-index: 1;
+}
+.quote-dots { display: flex; gap: 5px; }
+.q-dot {
+  width: 4px; height: 4px; border-radius: 50%;
+  background: var(--text-muted); cursor: pointer;
+  transition: all 0.3s;
+}
+.q-dot.active { background: var(--gold); transform: scale(1.7); }
+.quote-arrows { display: flex; gap: 6px; }
+.q-arr {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--bg-raised); border: 1px solid var(--border);
+  color: var(--text-sec); cursor: pointer; font-size: 0.78rem;
+  display: flex; align-items: center; justify-content: center;
+  transition: all var(--transition); font-family: var(--ff-sans);
+  line-height: 1;
+}
+.q-arr:hover { border-color: var(--gold); color: var(--gold); }
+
+/* =============================================
+   BUTTONS
+============================================= */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+  border: none; cursor: pointer; border-radius: var(--r-md);
+  font-family: var(--ff-sans); font-weight: 500;
+  transition: all var(--transition);
+  position: relative; overflow: hidden; letter-spacing: 0.03em;
+}
+.btn:active { transform: scale(0.97); }
+
+.btn-tick {
+  width: 100%; padding: 18px 24px; font-size: 1rem;
+  background: linear-gradient(135deg, #196640, #27a063, #2dba70);
+  color: #fff;
+  box-shadow: 0 4px 28px rgba(39,160,99,0.28), 0 1px 0 rgba(255,255,255,0.1) inset;
+  letter-spacing: 0.04em;
+}
+.btn-tick:hover:not(.done) {
+  box-shadow: 0 6px 36px rgba(39,160,99,0.4);
+  transform: translateY(-1px);
+}
+.btn-tick.done {
+  background: linear-gradient(135deg, #152e20, #1d4535);
+  box-shadow: none; cursor: default; opacity: 0.62;
+}
+.tick-icon {
+  font-size: 1.2rem; font-style: normal;
+  transition: transform 0.4s cubic-bezier(0.34,1.56,0.64,1);
+  display: inline-block;
+}
+.btn-tick:not(.done):hover .tick-icon { transform: scale(1.4) rotate(-10deg); }
+
+.btn-relapse {
+  width: 100%; padding: 13px 24px; font-size: 0.85rem;
+  background: transparent; color: rgba(192,57,43,0.7);
+  border: 1px solid rgba(192,57,43,0.2); letter-spacing: 0.05em;
+}
+.btn-relapse:hover {
+  background: var(--crimson-dim);
+  border-color: rgba(192,57,43,0.5);
+  color: var(--crimson-soft);
+}
+
+.btn-primary {
+  padding: 13px 30px; font-size: 0.92rem;
+  background: var(--gold); color: #080a0f; font-weight: 600;
+  box-shadow: 0 4px 20px rgba(212,175,100,0.25);
+}
+.btn-primary:hover {
+  background: var(--gold-light);
+  box-shadow: 0 6px 28px rgba(212,175,100,0.4);
+  transform: translateY(-1px);
+}
+
+.btn-ghost {
+  padding: 8px 18px; font-size: 0.82rem;
+  background: transparent; color: var(--text-sec);
+  border: 1px solid var(--border);
+}
+.btn-ghost:hover { border-color: var(--border-mid); color: var(--text-prime); }
+
+/* =============================================
+   FINE CARD
+============================================= */
+.fine-card {
+  background: linear-gradient(145deg, #1a0808, #220e0e);
+  border: 1px solid rgba(192,57,43,0.28);
+  border-radius: var(--r-lg); padding: 24px 28px; display: none;
+}
+.fine-card.show { display: block; animation: slideDown 0.4s ease; }
+.fine-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+.fine-skull { font-size: 1.4rem; }
+.fine-title { font-family: var(--ff-serif); font-size: 1rem; color: var(--crimson-soft); font-weight: 600; }
+.fine-task { font-family: var(--ff-serif); font-size: 1.5rem; font-weight: 600; color: var(--text-prime); margin-bottom: 8px; line-height: 1.3; }
+.fine-desc { font-size: 0.82rem; color: var(--text-sec); margin-bottom: 18px; line-height: 1.65; }
+.btn-fine-done {
+  padding: 11px 22px; font-size: 0.83rem;
+  background: rgba(192,57,43,0.18); color: #e57368;
+  border: 1px solid rgba(192,57,43,0.35); border-radius: var(--r-sm);
+  cursor: pointer; font-family: var(--ff-sans); font-weight: 500;
+  transition: all var(--transition); letter-spacing: 0.04em;
+}
+.btn-fine-done:hover { background: rgba(192,57,43,0.3); border-color: rgba(192,57,43,0.55); }
+
+/* =============================================
+   MILESTONES
+============================================= */
+.milestone-item {
+  display: flex; align-items: center; gap: 12px;
+  padding: 11px 14px; border-radius: var(--r-sm);
+  border: 1px solid var(--border); background: var(--bg-raised);
+  transition: all 0.3s;
+}
+.milestone-item.achieved { background: var(--gold-dim); border-color: rgba(212,175,100,0.22); }
+.m-icon { font-size: 1rem; flex-shrink: 0; }
+.m-info { flex: 1; }
+.m-name { font-size: 0.82rem; font-weight: 500; color: var(--text-sec); }
+.milestone-item.achieved .m-name { color: var(--gold-light); }
+.m-days { font-size: 0.66rem; color: var(--text-muted); letter-spacing: 0.06em; margin-top: 1px; }
+.m-check { color: var(--sage); font-size: 0.75rem; }
+
+/* =============================================
+   SETUP SCREEN
+============================================= */
+#setup-screen {
+  min-height: 100vh; display: flex; align-items: center;
+  justify-content: center; padding: 24px;
+  position: relative; z-index: 1;
+}
+#setup-screen::before {
+  content: '';
+  position: fixed; top: 0; left: 50%; transform: translateX(-50%);
+  width: 700px; height: 400px;
+  background: radial-gradient(ellipse, rgba(212,175,100,0.06) 0%, transparent 70%);
+  pointer-events: none;
+}
+
+.setup-wrap { max-width: 560px; width: 100%; }
+
+.setup-brand { text-align: center; margin-bottom: 10px; }
+.setup-logo {
+  font-family: var(--ff-serif);
+  font-size: 3.2rem; font-weight: 600;
+  color: var(--gold); letter-spacing: 0.22em;
+  text-transform: uppercase;
+  text-shadow: 0 0 80px rgba(212,175,100,0.3);
+  display: block;
+}
+.setup-logo-line { width: 55px; height: 1px; background: var(--gold); margin: 10px auto 12px; opacity: 0.35; }
+.setup-tagline {
+  font-family: var(--ff-serif); font-style: italic;
+  color: var(--text-sec); font-size: 0.95rem; letter-spacing: 0.04em;
+}
+
+.setup-card {
+  background: var(--bg-card); border: 1px solid var(--border);
+  border-radius: var(--r-xl); padding: 36px;
+  box-shadow: var(--shadow-card); margin-top: 28px;
+}
+.setup-section-title {
+  font-family: var(--ff-serif); font-size: 1.3rem; font-weight: 400;
+  color: var(--text-prime); margin-bottom: 24px;
+  display: flex; align-items: center; gap: 12px;
+}
+.setup-section-title::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+
+.form-group { margin-bottom: 22px; }
+.form-label {
+  display: block; font-size: 0.66rem; letter-spacing: 0.14em;
+  text-transform: uppercase; color: var(--text-sec); margin-bottom: 8px; font-weight: 600;
+}
+.form-input {
+  width: 100%; background: var(--bg-raised);
+  border: 1px solid var(--border); border-radius: var(--r-sm);
+  padding: 13px 16px; color: var(--text-prime);
+  font-family: var(--ff-sans); font-size: 0.95rem;
+  transition: border-color var(--transition), box-shadow var(--transition);
+  -webkit-appearance: none;
+}
+.form-input:focus {
+  outline: none; border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(212,175,100,0.08);
+}
+.form-input::placeholder { color: var(--text-muted); }
+
+.replace-visual {
+  display: flex; align-items: center; gap: 10px; margin: 4px 0;
+  color: var(--text-muted); font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
+}
+.replace-visual::before, .replace-visual::after { content: ''; flex: 1; height: 1px; background: var(--border); }
+.replace-arrow-icon { color: var(--gold); font-size: 1.2rem; opacity: 0.5; }
+
+.preset-chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; }
+.chip {
+  font-size: 0.73rem; padding: 5px 13px; border-radius: 100px;
+  background: var(--bg-raised); border: 1px solid var(--border);
+  color: var(--text-sec); cursor: pointer;
+  transition: all var(--transition); font-family: var(--ff-sans); font-weight: 400;
+}
+.chip:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+
+/* =============================================
+   MODAL
+============================================= */
+.modal-overlay {
+  position: fixed; inset: 0;
+  background: rgba(5,7,12,0.82);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  display: flex; align-items: center; justify-content: center;
+  z-index: 1000; padding: 24px;
+  opacity: 0; pointer-events: none; transition: opacity 0.3s;
+}
+.modal-overlay.open { opacity: 1; pointer-events: all; }
+.modal-box {
+  background: var(--bg-card); border: 1px solid var(--border-mid);
+  border-radius: var(--r-xl); padding: 38px;
+  max-width: 490px; width: 100%;
+  transform: scale(0.94) translateY(12px);
+  transition: transform 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow: 0 32px 100px rgba(0,0,0,0.7);
+}
+.modal-overlay.open .modal-box { transform: scale(1) translateY(0); }
+.modal-title { font-family: var(--ff-serif); font-size: 1.65rem; margin-bottom: 10px; font-weight: 600; }
+.modal-body  { color: var(--text-sec); font-size: 0.9rem; line-height: 1.75; margin-bottom: 22px; }
+.modal-fine-box {
+  font-family: var(--ff-serif); font-size: 1.25rem; font-weight: 600;
+  color: var(--crimson-soft);
+  background: var(--crimson-dim);
+  border-radius: var(--r-md); padding: 18px 22px;
+  margin: 16px 0; border: 1px solid rgba(192,57,43,0.22);
+  line-height: 1.4;
+}
+.modal-actions { display: flex; gap: 12px; justify-content: flex-end; margin-top: 22px; }
+
+/* =============================================
+   MOBILE
+============================================= */
+.mobile-nav {
+  display: none; position: fixed;
+  bottom: 0; left: 0; right: 0;
+  background: rgba(11,13,21,0.95);
+  backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+  border-top: 1px solid var(--border);
+  padding: 12px 20px 28px; gap: 9px;
+  flex-direction: column; z-index: 200;
+}
+.mobile-action-row { display: flex; gap: 9px; }
+
+/* =============================================
+   ANIMATIONS
+============================================= */
+@keyframes slideDown {
+  from { opacity: 0; transform: translateY(-12px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes tickPop {
+  0%   { transform: scale(1) rotate(0); }
+  35%  { transform: scale(1.6) rotate(-12deg); }
+  65%  { transform: scale(0.88) rotate(6deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+@keyframes relapseShake {
+  0%,100% { transform: translateX(0); }
+  20%      { transform: translateX(-8px); }
+  40%      { transform: translateX(8px); }
+  60%      { transform: translateX(-5px); }
+  80%      { transform: translateX(5px); }
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(20px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes pillIn {
+  from { opacity: 0; transform: scale(0.65); }
+  to   { opacity: 1; transform: scale(1); }
+}
+
+.anim-fadeup  { animation: fadeUp 0.5s ease both; }
+.tick-pop     { animation: tickPop 0.5s cubic-bezier(0.34,1.56,0.64,1) both; }
+.relapse-shake { animation: relapseShake 0.4s ease; }
+
+/* =============================================
+   RESPONSIVE
+============================================= */
+@media (max-width: 900px) {
+  .main-grid { grid-template-columns: 1fr; padding: 16px 16px 168px; gap: 16px; }
+  .col-side { order: -1; }
+  .app-header { padding: 14px 20px; }
+  .mobile-nav { display: flex; }
+  .desktop-actions { display: none !important; }
+}
+@media (max-width: 680px) {
+  .counter-num { font-size: 2.8rem; }
+  .counter-unit { padding: 8px 12px; }
+  .card { padding: 20px; }
+  .setup-card { padding: 24px 20px; }
+  .setup-logo { font-size: 2.4rem; }
+  .day-pill { width: 36px; height: 46px; }
+  .streak-stat-num { font-size: 1.9rem; }
+}
+@media (max-width: 420px) {
+  .counter-num { font-size: 2.1rem; }
+  .day-pill { width: 31px; height: 40px; }
+  .day-pill-num { font-size: 0.65rem; }
+  .day-pill-icon { font-size: 0.65rem; }
+}
+
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: var(--bg-void); }
+::-webkit-scrollbar-thumb { background: var(--border-mid); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- =============================================
+     SETUP SCREEN
+============================================= -->
+<div id="setup-screen">
+  <div class="setup-wrap anim-fadeup">
+    <div class="setup-brand">
+      <span class="setup-logo">Transform</span>
+      <div class="setup-logo-line"></div>
+      <div class="setup-tagline">The discipline to quit. The wisdom to become.</div>
+    </div>
+
+    <div class="setup-card">
+      <div class="setup-section-title serif">Your Covenant</div>
+
+      <div class="form-group">
+        <label class="form-label">The habit I am surrendering</label>
+        <input type="text" id="bad-habit-input" class="form-input"
+               placeholder="e.g. Smoking, Junk Food, Social Media…" maxlength="60" />
+        <div class="preset-chips">
+          <button class="chip" data-target="bad-habit-input">Smoking</button>
+          <button class="chip" data-target="bad-habit-input">Alcohol</button>
+          <button class="chip" data-target="bad-habit-input">Junk Food</button>
+          <button class="chip" data-target="bad-habit-input">Social Media</button>
+          <button class="chip" data-target="bad-habit-input">Procrastination</button>
+          <button class="chip" data-target="bad-habit-input">Nail Biting</button>
+          <button class="chip" data-target="bad-habit-input">Gambling</button>
+        </div>
+      </div>
+
+      <div class="replace-visual">
+        <span class="replace-arrow-icon">↓</span>
+        <span>replaced with</span>
+        <span class="replace-arrow-icon">↓</span>
+      </div>
+
+      <div class="form-group" style="margin-top:16px">
+        <label class="form-label">The habit I am building</label>
+        <input type="text" id="good-habit-input" class="form-input"
+               placeholder="e.g. Chew mint gum, Read 5 pages…" maxlength="60" />
+        <div class="preset-chips">
+          <button class="chip" data-target="good-habit-input">Chew mint gum</button>
+          <button class="chip" data-target="good-habit-input">Deep breathing</button>
+          <button class="chip" data-target="good-habit-input">Drink water</button>
+          <button class="chip" data-target="good-habit-input">Take a walk</button>
+          <button class="chip" data-target="good-habit-input">Read 5 pages</button>
+          <button class="chip" data-target="good-habit-input">5-min meditation</button>
+        </div>
+      </div>
+
+      <button class="btn btn-primary" id="start-btn"
+              style="width:100%;padding:17px;font-size:0.98rem;margin-top:8px;letter-spacing:0.1em;">
+        Begin My Transformation &rarr;
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- =============================================
+     MAIN APP
+============================================= -->
+<div id="app">
+
+  <header class="app-header">
+    <div>
+      <div class="logo"><span class="logo-dot"></span>Transform</div>
+      <div class="logo-sub">Habit Quitting Tracker</div>
+    </div>
+    <div class="header-right">
+      <div class="header-date-pill" id="header-date"></div>
+      <button class="btn btn-ghost" id="reset-btn">&#8635; Reset</button>
+    </div>
+  </header>
+
+  <div class="main-grid">
+
+    <!-- ===== MAIN COL ===== -->
+    <div class="col-main">
+
+      <!-- Habit Pair -->
+      <div class="card anim-fadeup" style="animation-delay:0.04s">
+        <div class="card-label">Active Covenant</div>
+        <div class="habit-pair">
+          <div class="habit-half bad">
+            <div class="habit-type">Surrendering</div>
+            <div class="habit-name serif" id="display-bad">—</div>
+          </div>
+          <div class="arrow-mid">&#8594;</div>
+          <div class="habit-half good">
+            <div class="habit-type">Becoming</div>
+            <div class="habit-name serif" id="display-good">—</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Counter + Streak Ticker -->
+      <div class="card counter-card anim-fadeup" style="animation-delay:0.08s">
+        <div class="card-label">Freedom Counter</div>
+        <div class="counter-hero">
+          <div class="counter-unit">
+            <span class="counter-num mono" id="cnt-days">000</span>
+            <span class="counter-lbl">Days</span>
+          </div>
+          <div class="counter-unit">
+            <span class="counter-num mono" id="cnt-hours">00</span>
+            <span class="counter-lbl">Hours</span>
+          </div>
+          <div class="counter-unit">
+            <span class="counter-num mono" id="cnt-mins">00</span>
+            <span class="counter-lbl">Minutes</span>
+          </div>
+          <div class="counter-unit">
+            <span class="counter-num mono" id="cnt-secs">00</span>
+            <span class="counter-lbl">Seconds</span>
+          </div>
+        </div>
+
+        <!-- DAY STREAK TICKER -->
+        <div class="streak-ticker-wrap">
+          <div class="streak-ticker-label">Day-by-Day Streak</div>
+          <div class="day-ticker-row" id="day-ticker-row">
+            <!-- Pills rendered by JS -->
+          </div>
+          <div class="streak-stat-row">
+            <div class="streak-stat">
+              <span class="streak-stat-num s-current mono" id="streak-current">0</span>
+              <span class="streak-stat-lbl">Current Streak &#128293;</span>
+            </div>
+            <div class="streak-stat">
+              <span class="streak-stat-num s-best mono" id="streak-best">0</span>
+              <span class="streak-stat-lbl">Personal Best &#127942;</span>
+            </div>
+            <div class="streak-stat">
+              <span class="streak-stat-num s-total mono" id="total-clean">0</span>
+              <span class="streak-stat-lbl">Total Clean Days &#10003;</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Rank -->
+      <div class="card anim-fadeup" style="animation-delay:0.12s">
+        <div class="card-label">Rank &amp; Standing</div>
+        <div class="rank-badge" id="rank-badge">
+          <span class="rank-icon" id="rank-icon">&#127807;</span>
+          <span id="rank-name">Novice Initiated</span>
+        </div>
+        <div class="rank-bar-wrap">
+          <div class="rank-bar-meta">
+            <span id="rank-next-label">Next rank</span>
+            <span id="rank-progress-txt">0%</span>
+          </div>
+          <div class="rank-bar-track">
+            <div class="rank-bar-fill" id="rank-bar" style="width:0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Daily Actions (desktop) -->
+      <div class="card anim-fadeup desktop-actions" style="animation-delay:0.16s">
+        <div class="card-label">Daily Check-In</div>
+        <button class="btn btn-tick" id="tick-btn">
+          <span class="tick-icon">&#10003;</span>
+          <span id="tick-label">Mark Today as Clean</span>
+        </button>
+        <div style="margin-top:11px">
+          <button class="btn btn-relapse" id="relapse-btn">&#9888; I had a relapse today</button>
+        </div>
+      </div>
+
+      <!-- Penalty Card -->
+      <div class="fine-card" id="fine-card">
+        <div class="fine-card-head">
+          <span class="fine-skull">&#128128;</span>
+          <span class="fine-title">Your Assigned Penance</span>
+        </div>
+        <div class="fine-task serif" id="fine-task-text">—</div>
+        <div class="fine-desc">
+          Complete this task fully and honestly. No shortcuts, no excuses.
+          Only then may you restart your streak.
+        </div>
+        <button class="btn-fine-done" id="fine-done-btn">
+          &#10003; Penance Complete &mdash; Restart My Streak
+        </button>
+      </div>
+
+    </div><!-- /col-main -->
+
+    <!-- ===== SIDEBAR ===== -->
+    <div class="col-side">
+
+      <!-- Quote -->
+      <div class="quote-card anim-fadeup" style="animation-delay:0.2s">
+        <div class="quote-category">
+          <span id="quote-theme-label">Stoic Discipline</span>
+          <div class="quote-cat-line"></div>
+        </div>
+        <div class="quote-text" id="quote-text"></div>
+        <div class="quote-author" id="quote-author">
+          <div class="quote-author-dash"></div>
+          <span class="quote-author-name" id="quote-author-name"></span>
+          <span class="quote-tag" id="quote-tag"></span>
+        </div>
+        <div class="quote-footer">
+          <div class="quote-dots" id="quote-dots"></div>
+          <div class="quote-arrows">
+            <button class="q-arr" id="q-prev">&#8249;</button>
+            <button class="q-arr" id="q-next">&#8250;</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Milestones -->
+      <div class="card anim-fadeup" style="animation-delay:0.26s">
+        <div class="card-label">Milestones</div>
+        <div id="milestones-list" style="display:flex;flex-direction:column;gap:7px;margin-top:4px"></div>
+      </div>
+
+    </div><!-- /col-side -->
+  </div><!-- /main-grid -->
+</div><!-- /#app -->
+
+<!-- Mobile Nav -->
+<div class="mobile-nav" id="mobile-nav">
+  <div class="mobile-action-row">
+    <button class="btn btn-tick" id="tick-btn-mobile" style="flex:1">
+      <span class="tick-icon">&#10003;</span>
+      <span id="tick-label-mobile">Mark Today Clean</span>
+    </button>
+  </div>
+  <div class="mobile-action-row">
+    <button class="btn btn-relapse" id="relapse-btn-mobile"
+            style="flex:1;padding:11px 12px;font-size:0.82rem;">&#9888; Relapse</button>
+  </div>
+</div>
+
+<!-- Relapse Modal -->
+<div class="modal-overlay" id="relapse-modal">
+  <div class="modal-box">
+    <div class="modal-title serif" style="color:var(--crimson-soft)">You've Relapsed.</div>
+    <div class="modal-body">
+      Acknowledging failure takes honesty. Your streak resets — but first, earn your
+      right to restart. Face your penance without compromise:
+    </div>
+    <div class="modal-fine-box" id="modal-fine-task">—</div>
+    <p style="font-size:0.78rem;color:var(--text-muted);line-height:1.65">
+      Leave this screen, complete the task fully, and return to confirm.
+    </p>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="modal-cancel">Cancel</button>
+      <button class="btn" id="modal-accept"
+              style="background:var(--crimson);color:#fff;padding:12px 26px;font-size:0.88rem;letter-spacing:0.05em;">
+        Accept Penance
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Reset Modal -->
+<div class="modal-overlay" id="reset-modal">
+  <div class="modal-box">
+    <div class="modal-title serif">Reset Everything?</div>
+    <div class="modal-body">
+      All progress, streaks, and history will be permanently erased.
+      Your transformation journey will begin anew.
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="reset-cancel">Cancel</button>
+      <button class="btn" id="reset-confirm"
+              style="background:#2a1010;color:#e57368;border:1px solid rgba(192,57,43,0.35);padding:12px 26px;font-size:0.88rem;">
+        Yes, Reset All
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- =============================================
+     JAVASCRIPT
+============================================= -->
+<script>
+'use strict';
+
+/* ─── QUOTES ─── */
+const QUOTES = [
+  { text: "You have power over your mind, not outside events. Realize this, and you will find strength.", author: "Marcus Aurelius", theme: "Stoic Mastery", tag: "Stoicism" },
+  { text: "The first and best victory is to conquer self. To be conquered by self is of all things the most shameful and vile.", author: "Plato", theme: "Self-Conquest", tag: "Philosophy" },
+  { text: "He who cannot obey himself will be commanded. That is the nature of living creatures.", author: "Friedrich Nietzsche", theme: "Obedience to Self", tag: "Discipline" },
+  { text: "Waste no more time arguing what a good man should be. Be one.", author: "Marcus Aurelius", theme: "Immediate Action", tag: "Stoicism" },
+  { text: "No man is free who is not master of himself.", author: "Epictetus", theme: "Inner Freedom", tag: "Stoicism" },
+  { text: "The impediment to action advances action. What stands in the way becomes the way.", author: "Marcus Aurelius", theme: "Obstacle is the Path", tag: "Stoicism" },
+  { text: "It does not matter how slowly you go, as long as you do not stop.", author: "Confucius", theme: "Persistence", tag: "Wisdom" },
+  { text: "Endure and persist; this pain will turn to your good by and by.", author: "Ovid", theme: "Endurance", tag: "Resilience" },
+  { text: "Suffer now and live the rest of your life as a champion.", author: "Muhammad Ali", theme: "Present Sacrifice", tag: "Champion" },
+  { text: "We are what we repeatedly do. Excellence, then, is not an act but a habit.", author: "Aristotle", theme: "Identity Through Habit", tag: "Excellence" },
+  { text: "The cave you fear to enter holds the treasure you seek.", author: "Joseph Campbell", theme: "Facing Fear", tag: "Courage" },
+  { text: "Between stimulus and response there is a space. In that space is our power to choose our response.", author: "Viktor Frankl", theme: "Power of Choice", tag: "Mindset" },
+  { text: "Discipline is the bridge between goals and accomplishment.", author: "Jim Rohn", theme: "Discipline as Bridge", tag: "Success" },
+  { text: "Do not pray for an easy life; pray for the strength to endure a difficult one.", author: "Bruce Lee", theme: "Strength Not Ease", tag: "Resilience" },
+  { text: "I am not afraid of storms, for I am learning how to sail my ship.", author: "Louisa May Alcott", theme: "Learning Through Struggle", tag: "Growth" },
+];
+
+/* ─── RANKS ─── */
+const RANKS = [
+  { days: 0,  name: "Novice Initiated",  icon: "🌱", next: 3  },
+  { days: 3,  name: "Willpower Seeker",  icon: "🔥", next: 7  },
+  { days: 7,  name: "Willpower Warrior", icon: "⚔️",  next: 14 },
+  { days: 14, name: "Iron Resolve",      icon: "🛡️",  next: 30 },
+  { days: 30, name: "Habit Master",      icon: "👑",  next: 60 },
+  { days: 60, name: "Discipline Sage",   icon: "🌕",  next: 90 },
+  { days: 90, name: "Unstoppable",       icon: "🏆",  next: null },
+];
+
+/* ─── FINES ─── */
+const FINES = [
+  "Run 3 miles without stopping",
+  "Do 50 pushups right now",
+  "15 minutes of deep meditation — phone off",
+  "Write 200 words on why you relapsed, honestly",
+  "Cold shower for 3 full minutes — no hesitation",
+  "Do 100 jumping jacks",
+  "Call a trusted person and confess your relapse",
+  "10 minutes of intense breathing exercises",
+  "Write a letter to your future self about discipline",
+  "Do 30 burpees",
+  "Sit in complete silence for 20 minutes — no screens",
+  "Read 10 pages of a book on self-mastery",
+];
+
+/* ─── STATE ─── */
+const STORAGE_KEY = 'transform_v2';
+
+function defaultState() {
+  return {
+    badHabit:'', goodHabit:'',
+    startTime: null, lastCheckin: null,
+    currentStreak: 0, bestStreak: 0, totalClean: 0,
+    pendingFine: null,
+    history: {},
+    setupDone: false,
+  };
+}
+function loadState() {
+  try { const r = localStorage.getItem(STORAGE_KEY); return r ? {...defaultState(),...JSON.parse(r)} : defaultState(); }
+  catch { return defaultState(); }
+}
+function saveState(s) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)); }
+
+let STATE = loadState();
+
+/* ─── UTILS ─── */
+const todayStr  = () => new Date().toISOString().split('T')[0];
+const pad       = n  => String(n).padStart(2,'0');
+const randFine  = () => FINES[Math.floor(Math.random()*FINES.length)];
+const cleanCount= h  => Object.values(h).filter(v=>v==='clean').length;
+
+function getRank(days) {
+  let r = RANKS[0];
+  for (const rk of RANKS) { if (days >= rk.days) r = rk; else break; }
+  return r;
+}
+function getNextRank(days) {
+  for (const rk of RANKS) { if (days < rk.days) return rk; }
+  return null;
+}
+function rankPct(days) {
+  const r = getRank(days);
+  if (!r.next) return 100;
+  return Math.min(100, Math.round(((days-r.days)/(r.next-r.days))*100));
+}
+
+/* ─── QUOTES ─── */
+let qIdx = 0, qTimer = null;
+
+function renderQuote(i) {
+  const q = QUOTES[i];
+  const tEl = document.getElementById('quote-text');
+  const aEl = document.getElementById('quote-author');
+  tEl.classList.remove('visible'); aEl.classList.remove('visible');
+  setTimeout(() => {
+    tEl.textContent = q.text;
+    document.getElementById('quote-author-name').textContent = q.author;
+    const th = document.getElementById('quote-theme-label');
+    const tg = document.getElementById('quote-tag');
+    if (th) th.textContent = q.theme;
+    if (tg) tg.textContent = q.tag;
+    tEl.classList.add('visible'); aEl.classList.add('visible');
+  }, 330);
+  document.querySelectorAll('.q-dot').forEach((d,j)=>d.classList.toggle('active',j===i));
+}
+
+function initQuotes() {
+  const dots = document.getElementById('quote-dots');
+  dots.innerHTML = '';
+  QUOTES.forEach((_,i)=>{
+    const d = document.createElement('div');
+    d.className='q-dot';
+    d.addEventListener('click',()=>{ qIdx=i; renderQuote(i); resetQTimer(); });
+    dots.appendChild(d);
+  });
+  document.getElementById('q-prev').addEventListener('click',()=>{ qIdx=(qIdx-1+QUOTES.length)%QUOTES.length; renderQuote(qIdx); resetQTimer(); });
+  document.getElementById('q-next').addEventListener('click',()=>{ qIdx=(qIdx+1)%QUOTES.length; renderQuote(qIdx); resetQTimer(); });
+  renderQuote(0); resetQTimer();
+}
+function resetQTimer() {
+  clearInterval(qTimer);
+  qTimer = setInterval(()=>{ qIdx=(qIdx+1)%QUOTES.length; renderQuote(qIdx); }, 20000);
+}
+
+/* ─── COUNTER ─── */
+let cInterval = null;
+
+function startCounter() {
+  clearInterval(cInterval);
+  cInterval = setInterval(tickClock, 1000);
+  tickClock();
+}
+function tickClock() {
+  if (!STATE.startTime) { setClockDom(0,0,0,0); return; }
+  let diff = Math.max(0, Math.floor((Date.now() - new Date(STATE.startTime).getTime())/1000));
+  const s = diff%60; diff=Math.floor(diff/60);
+  const m = diff%60; diff=Math.floor(diff/60);
+  const h = diff%24; diff=Math.floor(diff/24);
+  setClockDom(diff,h,m,s);
+}
+function setClockDom(d,h,m,s) {
+  document.getElementById('cnt-days').textContent  = String(d).padStart(3,'0');
+  document.getElementById('cnt-hours').textContent = pad(h);
+  document.getElementById('cnt-mins').textContent  = pad(m);
+  document.getElementById('cnt-secs').textContent  = pad(s);
+}
+
+/* ─── DAY STREAK TICKER ─── */
+function renderDayTicker() {
+  const row   = document.getElementById('day-ticker-row');
+  const today = todayStr();
+  row.innerHTML = '';
+  const SHOW = 21;
+
+  for (let i = SHOW-1; i >= 0; i--) {
+    const d   = new Date();
+    d.setDate(d.getDate() - i);
+    const key     = d.toISOString().split('T')[0];
+    const status  = STATE.history[key];
+    const isToday = key === today;
+    const dayNum  = d.getDate();
+
+    const pill = document.createElement('div');
+    pill.className = 'day-pill';
+    if (status === 'clean')   pill.classList.add('clean');
+    if (status === 'relapse') pill.classList.add('relapse');
+    if (isToday)              pill.classList.add('today-pill');
+    if (!status && !isToday)  pill.classList.add('no-data');
+
+    pill.style.animation = `pillIn 0.32s ease both`;
+    pill.style.animationDelay = `${(SHOW-1-i)*0.022}s`;
+
+    const numEl = document.createElement('div');
+    numEl.className = 'day-pill-num';
+    numEl.textContent = dayNum;
+
+    const icoEl = document.createElement('div');
+    icoEl.className = 'day-pill-icon';
+    icoEl.textContent = status==='clean' ? '✓' : status==='relapse' ? '✗' : isToday ? '·' : '';
+
+    pill.appendChild(numEl);
+    pill.appendChild(icoEl);
+
+    const dName = d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'});
+    pill.title = dName + (status ? ': '+status : '');
+
+    row.appendChild(pill);
+  }
+
+  // Streak badge on last clean pill of active streak
+  if (STATE.currentStreak > 0) {
+    const cleanPills = row.querySelectorAll('.day-pill.clean');
+    if (cleanPills.length) {
+      const last = cleanPills[cleanPills.length-1];
+      const badge = document.createElement('div');
+      badge.className = 'streak-badge-pill';
+      badge.textContent = '🔥'+STATE.currentStreak+'d';
+      last.appendChild(badge);
+    }
+  }
+}
+
+/* ─── RANK RENDER ─── */
+function renderRank() {
+  const days = STATE.currentStreak;
+  const rank = getRank(days);
+  const pct  = rankPct(days);
+  const next = getNextRank(days);
+  document.getElementById('rank-icon').textContent = rank.icon;
+  document.getElementById('rank-name').textContent = rank.name;
+  document.getElementById('rank-bar').style.width  = pct+'%';
+  document.getElementById('rank-progress-txt').textContent = pct+'%';
+  document.getElementById('rank-next-label').textContent =
+    next ? '→ '+next.name+' (Day '+next.days+')' : 'Maximum Rank Achieved ✦';
+}
+
+/* ─── MILESTONES ─── */
+function renderMilestones() {
+  const el   = document.getElementById('milestones-list');
+  const days = STATE.currentStreak;
+  el.innerHTML = '';
+  RANKS.forEach(r => {
+    const achieved = days >= r.days;
+    const div = document.createElement('div');
+    div.className = 'milestone-item'+(achieved?' achieved':'');
+    div.innerHTML = `
+      <span class="m-icon">${achieved ? r.icon : '○'}</span>
+      <div class="m-info">
+        <div class="m-name">${r.name}</div>
+        <div class="m-days">Day ${r.days}${r.next?' – '+r.next:'+'}</div>
+      </div>
+      ${achieved?'<span class="m-check">✓</span>':''}
+    `;
+    el.appendChild(div);
+  });
+}
+
+/* ─── TICK BUTTON STATE ─── */
+function renderTickState() {
+  const today     = todayStr();
+  const checkedIn = STATE.lastCheckin === today;
+  const hasFine   = !!STATE.pendingFine;
+
+  ['tick-btn','tick-btn-mobile'].forEach(id => {
+    const btn = document.getElementById(id);
+    if (!btn) return;
+    btn.classList.toggle('done', checkedIn);
+    btn.disabled = checkedIn || hasFine;
+  });
+  const lbl  = checkedIn ? 'Today Is Clean ✓' : 'Mark Today as Clean';
+  const lblM = checkedIn ? 'Today Is Clean ✓' : 'Mark Today Clean';
+  const t1 = document.getElementById('tick-label');
+  const t2 = document.getElementById('tick-label-mobile');
+  if (t1) t1.textContent = lbl;
+  if (t2) t2.textContent = lblM;
+
+  const fc = document.getElementById('fine-card');
+  if (STATE.pendingFine) {
+    fc.classList.add('show');
+    document.getElementById('fine-task-text').textContent = STATE.pendingFine;
+  } else {
+    fc.classList.remove('show');
+  }
+}
+
+/* ─── FULL RENDER ─── */
+function renderAll() {
+  document.getElementById('display-bad').textContent  = STATE.badHabit  || '—';
+  document.getElementById('display-good').textContent = STATE.goodHabit || '—';
+  document.getElementById('streak-current').textContent = STATE.currentStreak;
+  document.getElementById('streak-best').textContent    = STATE.bestStreak;
+  document.getElementById('total-clean').textContent    = cleanCount(STATE.history);
+  document.getElementById('header-date').textContent =
+    new Date().toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'});
+  renderRank();
+  renderMilestones();
+  renderDayTicker();
+  renderTickState();
+}
+
+/* ─── ACTIONS ─── */
+function handleTick() {
+  const today = todayStr();
+  if (STATE.lastCheckin === today || STATE.pendingFine) return;
+  document.querySelectorAll('.tick-icon').forEach(el=>{
+    el.classList.remove('tick-pop'); void el.offsetWidth; el.classList.add('tick-pop');
+  });
+  STATE.lastCheckin    = today;
+  STATE.currentStreak += 1;
+  STATE.history[today] = 'clean';
+  if (STATE.currentStreak > STATE.bestStreak) STATE.bestStreak = STATE.currentStreak;
+  STATE.totalClean = cleanCount(STATE.history);
+  saveState(STATE); renderAll();
+}
+
+let pendingFineText = '';
+function handleRelapse() {
+  pendingFineText = randFine();
+  document.getElementById('modal-fine-task').textContent = pendingFineText;
+  openModal('relapse-modal');
+}
+function confirmRelapse() {
+  const today = todayStr();
+  closeModal('relapse-modal');
+  const main = document.querySelector('.col-main');
+  if (main) { main.classList.add('relapse-shake'); setTimeout(()=>main.classList.remove('relapse-shake'),420); }
+  STATE.history[today] = 'relapse';
+  STATE.pendingFine    = pendingFineText;
+  STATE.currentStreak  = 0;
+  saveState(STATE); renderAll();
+}
+
+function handleFineDone() {
+  const today = todayStr();
+  STATE.pendingFine    = null;
+  STATE.startTime      = new Date().toISOString();
+  STATE.lastCheckin    = null;
+  STATE.history[today] = 'clean';
+  STATE.totalClean     = cleanCount(STATE.history);
+  saveState(STATE); renderAll(); startCounter();
+}
+
+function handleReset()  { openModal('reset-modal'); }
+function confirmReset() {
+  closeModal('reset-modal');
+  localStorage.removeItem(STORAGE_KEY);
+  STATE = defaultState();
+  clearInterval(cInterval);
+  clearInterval(qTimer);
+  showSetup();
+}
+
+const openModal  = id => document.getElementById(id).classList.add('open');
+const closeModal = id => document.getElementById(id).classList.remove('open');
+
+/* ─── SCREENS ─── */
+function showSetup() {
+  document.getElementById('setup-screen').style.display='flex';
+  document.getElementById('app').style.display='none';
+}
+function showApp() {
+  document.getElementById('setup-screen').style.display='none';
+  document.getElementById('app').style.display='block';
+  initQuotes(); renderAll(); startCounter();
+}
+
+/* ─── SETUP ─── */
+function handleSetup() {
+  const bad  = document.getElementById('bad-habit-input').value.trim();
+  const good = document.getElementById('good-habit-input').value.trim();
+  document.getElementById('bad-habit-input').style.borderColor  = bad  ? '' : 'var(--crimson)';
+  document.getElementById('good-habit-input').style.borderColor = good ? '' : 'var(--crimson)';
+  if (!bad || !good) return;
+  STATE.badHabit=bad; STATE.goodHabit=good;
+  STATE.startTime=new Date().toISOString(); STATE.setupDone=true;
+  saveState(STATE); showApp();
+}
+
+/* ─── BOOT ─── */
+document.addEventListener('DOMContentLoaded', () => {
+  document.querySelectorAll('.chip').forEach(c=>
+    c.addEventListener('click',()=>{ const t=document.getElementById(c.dataset.target); if(t) t.value=c.textContent; })
+  );
+  document.getElementById('start-btn').addEventListener('click', handleSetup);
+  document.getElementById('bad-habit-input').addEventListener('keydown', e=>{ if(e.key==='Enter') document.getElementById('good-habit-input').focus(); });
+  document.getElementById('good-habit-input').addEventListener('keydown', e=>{ if(e.key==='Enter') handleSetup(); });
+  document.getElementById('tick-btn').addEventListener('click', handleTick);
+  document.getElementById('tick-btn-mobile').addEventListener('click', handleTick);
+  document.getElementById('relapse-btn').addEventListener('click', handleRelapse);
+  document.getElementById('relapse-btn-mobile').addEventListener('click', handleRelapse);
+  document.getElementById('modal-cancel').addEventListener('click', ()=>closeModal('relapse-modal'));
+  document.getElementById('modal-accept').addEventListener('click', confirmRelapse);
+  document.getElementById('fine-done-btn').addEventListener('click', handleFineDone);
+  document.getElementById('reset-btn').addEventListener('click', handleReset);
+  document.getElementById('reset-cancel').addEventListener('click', ()=>closeModal('reset-modal'));
+  document.getElementById('reset-confirm').addEventListener('click', confirmReset);
+  document.querySelectorAll('.modal-overlay').forEach(m=>
+    m.addEventListener('click', e=>{ if(e.target===m) m.classList.remove('open'); })
+  );
+  STATE.setupDone ? showApp() : showSetup();
+});
+</script>
+</body>
+</html>
